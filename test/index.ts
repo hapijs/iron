@@ -53,6 +53,13 @@ expect.error(Iron.generateKey({ foo: 'bar' }, options))
 expect.error(Iron.generateKey('password', 'password'))
 expect.error(Iron.generateKey('password'))
 
+Iron.generateKey(password, { ...options, digestAlgorithm: 'sha256' })
+Iron.generateKey(password, { ...defaults.encryption, digestAlgorithm: 'sha512' })
+
+expect.type<Iron.DigestAlgorithm | undefined>(defaults.encryption.digestAlgorithm)
+
+expect.error(Iron.generateKey(password, { ...options, digestAlgorithm: 'md5' }))
+
 
 // encrypt()
 

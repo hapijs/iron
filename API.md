@@ -242,6 +242,11 @@ are used:
   key.
 - `minPasswordlength` - (required) the minimum password string length required for key generation.
   Defaults to `32` characters.
+- `digestAlgorithm` - (optional) the digest used by pbkdf2 to derive a key from the password. One
+  of `'sha1'`, `'sha256'`, `'sha384'` or `'sha512'`. Defaults to `'sha1'`. A ticket can only be
+  unsealed with the same digest it was sealed with, so changing it makes existing tickets invalid.
+  Environments that disallow SHA-1 for key derivation, such as some FIPS 140-3 providers, need a
+  SHA-2 digest.
 
 The _'seal()'_ and _'unseal()'_ methods also support the following options:
 

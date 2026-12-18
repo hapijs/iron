@@ -19,6 +19,12 @@ export interface Algorithms {
 
 
 /**
+Digest algorithms supported for deriving a key from a password string.
+*/
+export type DigestAlgorithm = 'sha1' | 'sha256' | 'sha384' | 'sha512';
+
+
+/**
 seal() method options.
 */
 export interface SealOptionsSub {
@@ -39,6 +45,11 @@ export interface SealOptionsSub {
     iterations: number;
 
     /**
+    The digest used by pbkdf2 to derive a key from a password string. Defaults to 'sha1'.
+    */
+    digestAlgorithm?: DigestAlgorithm;
+
+    /**
     Minimum password size. Defaults to 32.
     */
     minPasswordlength: number;
@@ -48,7 +59,7 @@ export interface SealOptionsSub {
 /**
 generateKey() method options.
 */
-export interface GenerateKeyOptions extends Pick<SealOptionsSub, 'algorithm' | 'iterations' | 'minPasswordlength'> {
+export interface GenerateKeyOptions extends Pick<SealOptionsSub, 'algorithm' | 'iterations' | 'minPasswordlength' | 'digestAlgorithm'> {
 
     saltBits?: number;
     salt?: string;

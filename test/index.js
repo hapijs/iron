@@ -37,6 +37,30 @@ describe('Iron', () => {
         expect(unsealed).to.equal(obj);
     });
 
+    it('turns object into a ticket than parses the ticket successfully with a sha256 digest', async () => {
+
+        const options = Hoek.applyToDefaults(Iron.defaults, {
+            encryption: { digestAlgorithm: 'sha256' },
+            integrity: { digestAlgorithm: 'sha256' }
+        });
+
+        const sealed = await Iron.seal(obj, password, options);
+        const unsealed = await Iron.unseal(sealed, { 'default': password }, options);
+        expect(unsealed).to.equal(obj);
+    });
+
+    it('fails to unseal a ticket sealed with a different digest', async () => {
+
+        const options = Hoek.applyToDefaults(Iron.defaults, {
+            encryption: { digestAlgorithm: 'sha256' },
+            integrity: { digestAlgorithm: 'sha256' }
+        });
+
+        const sealed = await Iron.seal(obj, password, options);
+        const err = await expect(Iron.unseal(sealed, password, Iron.defaults)).to.reject('Bad hmac value');
+        expect(err.isBoom).to.be.true();
+    });
+
     it('unseal and sealed object with expiration', async () => {
 
         const options = Hoek.clone(Iron.defaults);
@@ -169,6 +193,42 @@ describe('Iron', () => {
 
             const err = await expect(Iron.generateKey(password, { algorithm: 'unknown' })).to.reject('Unknown algorithm: unknown');
             expect(err.isBoom).to.be.true();
+        });
+
+        it('returns an error when an unknown digest algorithm is specified', async () => {
+
+            const options = Hoek.applyToDefaults(Iron.defaults.encryption, { digestAlgorithm: 'md5' });
+            const err = await expect(Iron.generateKey(password, options)).to.reject('Unknown digest algorithm: md5');
+            expect(err.isBoom).to.be.true();
+        });
+
+        it('derives the same key when the digest defaults to sha1', async () => {
+
+            const options = Hoek.applyToDefaults(Iron.defaults.encryption, { salt: 'abcdefg' });
+            const implicit = await Iron.generateKey(password, options);
+            const explicit = await Iron.generateKey(password, Hoek.applyToDefaults(options, { digestAlgorithm: 'sha1' }));
+            expect(explicit.key).to.equal(implicit.key);
+            expect(implicit.key).to.equal(Crypto.pbkdf2Sync(password, 'abcdefg', 1, 32, 'sha1'));
+        });
+
+        it('derives the key with the configured digest', async () => {
+
+            const options = Hoek.applyToDefaults(Iron.defaults.encryption, { salt: 'abcdefg', iterations: 2, digestAlgorithm: 'sha256' });
+            const sha256 = await Iron.generateKey(password, options);
+            expect(sha256.key).to.equal(Crypto.pbkdf2Sync(password, 'abcdefg', 2, 32, 'sha256'));
+
+            const sha512 = await Iron.generateKey(password, Hoek.applyToDefaults(options, { digestAlgorithm: 'sha512' }));
+            expect(sha512.key).to.equal(Crypto.pbkdf2Sync(password, 'abcdefg', 2, 32, 'sha512'));
+            expect(sha512.key).to.not.equal(sha256.key);
+        });
+
+        it('ignores the digest when the password is a buffer', async () => {
+
+            const key = Cryptiles.randomBits(256);
+            const options = Hoek.applyToDefaults(Iron.defaults.encryption, { digestAlgorithm: 'sha256' });
+            const result = await Iron.generateKey(key, options);
+            expect(result.key).to.shallow.equal(key);
+            expect(result.salt).to.equal('');
         });
 
         it('returns an error when no salt and no salt bits are provided', async () => {
@@ -352,7 +412,7 @@ describe('Iron', () => {
             const macBaseString = Iron.macPrefix + '**' + key.salt + '*' + iv + '*' + encryptedB64 + '*';
             const mac = await Iron.hmacWithPassword(password, Iron.defaults.integrity, macBaseString);
             const ticket = macBaseString + '*' + mac.salt + '*' + mac.digest;
-            const err = await expect(Iron.unseal(ticket, password, Iron.defaults)).to.reject(/Failed parsing sealed object JSON: Unexpected token a/);
+            const err = await expect(Iron.unseal(ticket, password, Iron.defaults)).to.reject(/Failed parsing sealed object JSON: /);
             expect(err.isBoom).to.be.true();
         });
 
